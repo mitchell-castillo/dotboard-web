@@ -43,3 +43,23 @@ test('login calls the browser fetch with its global receiver', async () => {
   await client.login('fixture', 'fixture password');
   assert.equal(client.authorized, true);
 });
+
+test('reader snapshot never binds an owner session or permits credential creation',async()=>{
+ const snapshot={boards:[],revision:3};
+ const t=new InternalSessionTransport(async()=>response({authenticated:true,actorKind:'dot',access:'read-only',workspace:snapshot}));
+ assert.deepEqual((await t.login('dot','synthetic-secret')).workspace,snapshot);
+ assert.equal(t.authorized,false);
+ await assert.rejects(t.request('/workspace',{method:'POST',body:{}}));
+ await assert.rejects(t.createDotReader('synthetic-secret'));
+});
+test('creating a dot reader requires the authenticated owner session and CSRF header',async()=>{
+ let observed;
+ const t=new InternalSessionTransport(async(url,init)=>{
+   if(url.endsWith('/auth/login'))return response({authenticated:true,actorKind:'user',sessionToken:token,csrfToken:csrf});
+   observed={url,init};return new Response(null,{status:201});
+ });
+ await t.login('fixture','synthetic-password');
+ assert.equal((await t.createDotReader('generated-fixture')).status,201);
+ assert.ok(observed.url.endsWith('/api/auth/dot-reader'));assert.equal(observed.init.headers['X-DotBoard-Session'],token);
+ assert.equal(observed.init.headers['X-CSRF-Token'],csrf);assert.deepEqual(JSON.parse(observed.init.body),{password:'generated-fixture'});
+});

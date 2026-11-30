@@ -23,9 +23,20 @@ export class InternalSessionTransport {
       const r=await this.#wire('/auth/login','POST',{username,password},signal);
       if(r.redirected||!r.ok||!/^application\/json(?:;|$)/i.test(r.headers.get('content-type')??''))throw Error('No autorizado');
       const data=await r.json();
+      if(epoch===this.#epoch && data?.authenticated===true && data.actorKind==='dot' && data.access==='read-only'
+        && !('sessionToken' in data) && !('csrfToken' in data) && Array.isArray(data.workspace?.boards) && Number.isSafeInteger(data.workspace.revision))
+        return Object.freeze({actorKind:'dot',workspace:data.workspace});
       if(epoch!==this.#epoch||data?.authenticated!==true||data.actorKind!=='user'||typeof data.sessionToken!=='string'||typeof data.csrfToken!=='string'||!TOKEN.test(data.sessionToken)||!TOKEN.test(data.csrfToken))throw Error('Sesión inválida');
       this.#token=data.sessionToken;this.#csrf=data.csrfToken;return Object.freeze({actorKind:'user'});
     }catch{this.invalidate();throw Error('No se pudo iniciar sesión. Revisa tus datos o inténtalo más tarde.');}finally{this.#busy=false;}
+  }
+  async createDotReader(password, {signal}={}) {
+    if (this.#busy || !this.authorized) throw Error('La sesión debe renovarse.');
+    const epoch = this.#epoch;
+    const response = await this.#wire('/auth/dot-reader','POST',{password},signal,true);
+    if (epoch !== this.#epoch || response.redirected) throw Error('La sesión cambió.');
+    if (response.status === 401) this.invalidate();
+    return response;
   }
   async logout({signal}={}){
     if(!this.authorized)return;if(this.#busy)throw Error('Operación de sesión en curso.');
