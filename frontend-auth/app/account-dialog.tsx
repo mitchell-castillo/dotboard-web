@@ -23,14 +23,14 @@ export function AccountDialog({ client, onLogout }: Props) {
     setNotice('');
     setState('saving');
     try {
-      const response = await client.createDotReader(secret);
+      const response = await client.createDotReader(secret, {signal:AbortSignal.timeout(30000)});
       if (response.status === 401) { window.dispatchEvent(new Event('dotboard-auth-required')); return; }
       if (response.status === 409) { setPassword(''); setState('exists'); return; }
       if (!response.ok) throw Error();
       setState('created');
       try {
         const verified = await fetch(LOCAL_API_BASE + '/dot/boards', {method:'POST', credentials:'omit', redirect:'error',
-          cache:'no-store', referrerPolicy:'no-referrer', headers:{'Content-Type':'application/json'},
+          cache:'no-store', referrerPolicy:'no-referrer', signal:AbortSignal.timeout(45000), headers:{'Content-Type':'application/json'},
           body:JSON.stringify({username:'dot',password:secret})});
         if (!verified.ok) throw Error();
         const data = await verified.json();
@@ -58,7 +58,7 @@ export function AccountDialog({ client, onLogout }: Props) {
       <DialogDescription className="modal-desc">Administra el acceso de tu dot a los tableros.</DialogDescription>
       <section className="studio-credential"><h3><KeyRound size={18}/> Acceso de dot</h3>
         {state==='created' ? <>
-          <p role="status"><Check size={16}/> {count===null?'Cuenta creada':`Lectura comprobada · ${count} tableros`}</p>
+          <p role="status"><Check size={16}/> {count===null?'Cuenta creada':`Lectura comprobada · ${count} ${count===1?'tablero':'tableros'}`}</p>
           <label>Usuario<input value="dot" readOnly /></label>
           <label>Contraseña<input ref={input} value={password} type={revealed?'text':'password'} autoComplete="off" readOnly /></label>
           <div className="studio-credential-actions"><button type="button" className="button secondary" onClick={()=>setRevealed(v=>!v)}>{revealed?'Ocultar':'Mostrar'}</button>

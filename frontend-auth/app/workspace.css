@@ -174,3 +174,17 @@
 .reader-select select { min-width: 0; max-width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--ws-line); color: var(--ws-ink); background: var(--ws-surface); }
 .reader-board .task-card summary { cursor: pointer; overflow-wrap: anywhere; font-weight: 600; }
 .reader-board .task-card .reader-detail { display: block; white-space: pre-wrap; overflow: visible; color: var(--ws-muted); }
+
+:root:has(.studio-workspace) { --background: var(--ws-surface); --foreground: var(--ws-ink); --muted-foreground: var(--ws-muted); --border: var(--ws-line); }
+:root:has(.studio-workspace) .modal { border: 1px solid var(--ws-line); border-radius: 18px !important; color: var(--ws-ink); background: var(--ws-surface); }
+:root:has(.studio-workspace) .modal-title { color: var(--ws-ink); }
+:root:has(.studio-workspace) .modal .field :is(input,textarea,select) { border-color: var(--ws-line); color: var(--ws-ink); background: var(--ws-surface); }
+:root:has(.studio-workspace) .modal .secondary { color: var(--ws-ink); border-color: var(--ws-line); background: var(--ws-surface); }
+:root:has(.studio-workspace) .modal .primary { background: #c6e78e; color: #213b29; }
+:root:has(.studio-workspace) .editor-heading, :root:has(.studio-workspace) .editor-footer { border-color: var(--ws-line); }
+.studio-workspace .reminder-search, .studio-workspace .reminder-list > li, .studio-workspace .reminder-calendar { border-color: var(--ws-line); background: var(--ws-surface); }
+@media (max-width: 520px) {
+  .studio-workspace .topbar .backup-download-button { width: 34px; height: 34px; padding: 0; }
+  .studio-workspace .topbar .backup-download-button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .studio-workspace .topbar .save-status-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
