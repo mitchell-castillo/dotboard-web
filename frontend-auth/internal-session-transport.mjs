@@ -61,6 +61,10 @@ export class InternalSessionTransport {
     try{const r=await this.#wire('/auth/logout','POST',undefined,signal,true);if(r.redirected||!(r.ok||r.status===401))throw Error('Resultado no confirmado');}
     finally{this.invalidate();this.#busy=false;}
   }
+  /**
+   * @param {string} path
+   * @param {{method?: string, body?: unknown, signal?: AbortSignal}} [options]
+   */
   async request(path,{method='GET',body,signal}={}){
     const workspace=path==='/workspace'&&['GET','POST'].includes(method);
     const backup=path==='/workspace/backup'&&method==='GET';
