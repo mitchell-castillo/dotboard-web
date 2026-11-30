@@ -3,16 +3,20 @@ import { createRoot } from 'react-dom/client';
 import { InternalSessionTransport, LOCAL_API_BASE } from './internal-session-transport.mjs';
 import { bindTransport } from './lib/api-client';
 import './app/globals.css';
+import { AccountDialog } from './app/account-dialog';
+import type { Workspace } from './lib/board-types';
 import { LoginScreen, type LoginStatus } from './login-screen';
 
 const BoardApp = lazy(() => import('./app/board-app'));
-type Status = LoginStatus | 'ready';
+const ReaderBoard = lazy(() => import('./app/reader-board'));
+type Status = LoginStatus | 'ready' | 'reader';
 
 function App() {
   const [status, setStatus] = useState<Status>('loading');
   const [error, setError] = useState('');
   const [client] = useState(() => new InternalSessionTransport());
   const generation = useRef(0);
+  const [snapshot, setSnapshot] = useState<Workspace | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -23,6 +27,7 @@ function App() {
     };
     const expired = () => {
       clearSession();
+      setSnapshot(null);
       setError('Tu sesión terminó. Vuelve a iniciar sesión.');
       setStatus('signed-out');
     };
@@ -52,14 +57,27 @@ function App() {
     };
   }, [client]);
 
+  useEffect(() => {
+    if (status !== 'reader') return;
+    const leave = () => { setSnapshot(null); setStatus('signed-out'); };
+    const timer = window.setTimeout(leave, 10 * 60 * 1000);
+    window.addEventListener('pagehide', leave);
+    return () => { window.clearTimeout(timer); window.removeEventListener('pagehide', leave); };
+  }, [status]);
+
   async function login(username: string, password: string) {
     if (status !== 'signed-out') return;
     const attempt = ++generation.current;
     setStatus('signing-in');
     setError('');
     try {
-      await client.login(username, password);
+      const result = await client.login(username, password);
       if (attempt !== generation.current) return;
+      if ('workspace' in result && result.actorKind === 'dot') {
+        setSnapshot(result.workspace);
+        setStatus('reader');
+        return;
+      }
       bindTransport(client);
       setStatus('ready');
     } catch {
@@ -82,10 +100,13 @@ function App() {
     }
   }
 
-  if (status === 'ready') return <>
-    <div className="auth-bar"><span>DotBoard privado</span><button onClick={() => void logout()}>Cerrar sesión</button></div>
-    <Suspense fallback={<p>Cargando tablero privado…</p>}><BoardApp /></Suspense>
-  </>;
+  if (status === 'reader' && snapshot) return <Suspense fallback={<p>Cargando tableros…</p>}>
+    <ReaderBoard workspace={snapshot} onClose={() => { setSnapshot(null); setStatus('signed-out'); }} />
+  </Suspense>;
+  if (status === 'reader') return null;
+  if (status === 'ready') return <Suspense fallback={<p>Cargando tablero privado…</p>}>
+    <BoardApp accountMenu={<AccountDialog client={client} onLogout={logout} />} />
+  </Suspense>;
 
   return <LoginScreen status={status} error={error} onLogin={login} />;
 }

@@ -1,11 +1,12 @@
+import './workspace.css';
 import {readFreshWorkspace} from '../fresh-workspace.mjs';
 import {readOnlyMessage} from '../read-only-policy.mjs';
 import {PendingWrite} from "@/lib/pending-write";
 import {apiFetch} from "@/lib/api-client";
 
 
-import { useState, useEffect, useRef, useCallback, type FormEvent, type DragEvent } from "react";
-import { LayoutGrid, Plus, Columns3, Check, LockKeyhole, Sparkles, Pencil, X, GripVertical, Loader2, Trash2, AlertCircle, Repeat2, PanelLeftClose, PanelLeftOpen, Moon, Sun, Archive, FileText, Pause, Play } from "lucide-react";
+import { useState, useEffect, useRef, useCallback, type FormEvent, type DragEvent, type ReactNode } from "react";
+import { LayoutGrid, Plus, Columns3, Check, Layers3, Pencil, X, GripVertical, Loader2, Trash2, AlertCircle, Repeat2, PanelLeftClose, PanelLeftOpen, Moon, Sun, Archive, FileText, Pause, Play } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import { BOARD_COLORS, LABELS, expandsDescriptionOnOpen, type Workspace, type Card, type Board } from "@/lib/board-types";
 import type { Action } from "@/lib/workspace-store";
@@ -29,10 +30,10 @@ const blankDraft:Draft={name:"",description:"",color:BOARD_COLORS[0],title:"",la
 type Confirmation={title:string;description:string;operation:Action};
 type Tool={name:string;title:string;description:string;inputSchema:object;annotations:{readOnlyHint:boolean;untrustedContentHint:boolean};execute:(input:unknown)=>unknown|Promise<unknown>};
 
-export default function BoardApp({readOnly=false}:{readOnly?:boolean}={}){
+export default function BoardApp({readOnly=false,accountMenu}:{readOnly?:boolean;accountMenu?:ReactNode}={}){
   const [workspace,setWorkspace]=useState<Workspace>({boards:[],revision:0});
   const [selected,setSelected]=useState("");
-  const [sidebarCollapsed,setSidebarCollapsed]=useState(false);
+  const [sidebarCollapsed,setSidebarCollapsed]=useState(() => window.matchMedia('(max-width: 700px)').matches);
   const [darkMode,setDarkMode]=useState(false);
   const [loading,setLoading]=useState(true);
   const [uninitialized,setUninitialized]=useState(false);
@@ -84,7 +85,7 @@ export default function BoardApp({readOnly=false}:{readOnly?:boolean}={}){
   const refreshInstructionsWorkspace=useCallback(()=>load(true),[load]);
   useEffect(()=>{queueMicrotask(()=>void load());},[load]);
   useEffect(()=>{
-    queueMicrotask(()=>{try{setSidebarCollapsed(localStorage.getItem("dot-board.sidebarCollapsed")==="true");
+    queueMicrotask(()=>{try{if (!window.matchMedia('(max-width: 700px)').matches) setSidebarCollapsed(localStorage.getItem("dot-board.sidebarCollapsed")==="true");
     const dark=localStorage.getItem("dot-board.theme")==="dark"; document.documentElement.dataset.theme=dark?"dark":"light"; setDarkMode(dark);}catch{}});
   },[]);
   function toggleTheme(){
@@ -93,10 +94,16 @@ export default function BoardApp({readOnly=false}:{readOnly?:boolean}={}){
     document.documentElement.dataset.theme=dark?"dark":"light";
     try{localStorage.setItem("dot-board.theme",dark?"dark":"light");}catch{}
   }
+  function selectBoard(id:string) {
+    setSelected(id);
+    if (window.matchMedia('(max-width: 700px)').matches) setSidebarCollapsed(true);
+  }
   function toggleSidebar(){
     const collapsed=!sidebarCollapsed;
     setSidebarCollapsed(collapsed);
-    try{localStorage.setItem("dot-board.sidebarCollapsed",String(collapsed));}catch{}
+    if (!window.matchMedia('(max-width: 700px)').matches) {
+      try{localStorage.setItem("dot-board.sidebarCollapsed",String(collapsed));}catch{}
+    }
   }
   useEffect(()=>{
     const active=workspace.boards.filter(b=>!b.paused).flatMap(b=>b.columns.flatMap(c=>(c.triggers??[]).filter(t=>t.enabled)));
@@ -258,17 +265,15 @@ export default function BoardApp({readOnly=false}:{readOnly?:boolean}={}){
   const isEditing=editor&&(editor.kind==="board"?!!editor.boardId:editor.kind==="column"?!!editor.columnId:!!editor.cardId);
   const editorTitle=editor?.kind==="board"?(isEditing?"Edit board":"Create board"):editor?.kind==="column"?(isEditing?"Edit column":"Add column"):(isEditing?"Edit card":"New card");
   if(uninitialized)return <CurrentImport onImported={next=>{updateState(next);setUninitialized(false);}}/>;
-  return <div className="app-shell">
+  return <div className="app-shell studio-workspace">
     <aside id="workspace-sidebar" className="sidebar" hidden={sidebarCollapsed}>
-      <a href="./" className="brand"><Columns3 size={25}/>DotBoard</a>
-      <div className="space-label">PRIVATE WORKSPACE</div>
-      <div className="workspace-name"><span className="workspace-avatar">d</span><div>dot’s projects<small>Synced privately</small></div></div>
-      <div className="side-section"><span>My boards</span><button className="icon-button" onClick={()=>openBoard()} disabled={readOnly||loading||busy} aria-label="Create board"><Plus size={18}/></button></div>
+      <button className="brand studio-brand" onClick={()=>selectBoard(workspace.boards.find(b=>!b.paused)?.id??workspace.boards[0]?.id??"")} aria-label="Inicio de DotBoard"><span><Columns3 size={23}/></span>DotBoard</button>
+      <div className="side-section"><span>Mis tableros</span><button className="icon-button" onClick={()=>openBoard()} disabled={readOnly||loading||busy} aria-label="Create board"><Plus size={18}/></button></div>
       <nav className="sidebar-scroll" aria-label="Boards">
-        <button className={'board-nav reminders-nav'+(remindersSelected?' active':'')} onClick={()=>setSelected('__reminders')} aria-current={remindersSelected?'page':undefined}><Repeat2 size={18}/><span>Recordatorios</span><span className="nav-count">{workspace.reminders?.series.length??0}</span></button>
+        <button className={'board-nav reminders-nav'+(remindersSelected?' active':'')} onClick={()=>selectBoard('__reminders')} aria-current={remindersSelected?'page':undefined}><Repeat2 size={18}/><span>Recordatorios</span><span className="nav-count">{workspace.reminders?.series.length??0}</span></button>
         {[false,true].map(paused=><section key={String(paused)} className="board-nav-group" aria-label={paused?"Tableros pausados":"Tableros activos"}>
           <h2 className="board-group-label">{paused?<Pause size={13}/>:<Play size={13}/>} {paused?"Pausados":"Activos"} <span>{workspace.boards.filter(b=>(b.paused===true)===paused).length}</span></h2>
-          {workspace.boards.filter(b=>(b.paused===true)===paused).map(b=><button key={b.id} className={"board-nav"+(board?.id===b.id?" active":"")+(dropTarget===b.id?" drag-target":"")} onClick={()=>setSelected(b.id)} aria-current={board?.id===b.id?"page":undefined}
+          {workspace.boards.filter(b=>(b.paused===true)===paused).map(b=><button key={b.id} className={"board-nav"+(board?.id===b.id?" active":"")+(dropTarget===b.id?" drag-target":"")} onClick={()=>selectBoard(b.id)} aria-current={board?.id===b.id?"page":undefined}
             onDragOver={e=>{if(canDrag(e)){e.preventDefault();e.dataTransfer.dropEffect="move";setDropTarget(b.id);setCardTarget(null);}}} onDragLeave={()=>setDropTarget("")} onDrop={e=>{if(b.columns[0])void drop(e,b.id,b.columns[0].id);}} title={"Abrir "+b.name+(paused?" · Pausado":"")}>
             <span className="board-color" style={{background:b.color}}/><span>{b.name}</span><span className="nav-count">{b.columns.reduce((sum,c)=>sum+c.cards.length,0)}</span>
           </button>)}
@@ -277,15 +282,14 @@ export default function BoardApp({readOnly=false}:{readOnly?:boolean}={}){
         <BoardTrash workspace={workspace} busy={busy} loading={loading} readOnly={readOnly} mutate={mutate} onRestore={setSelected}/>
         <button className="new-board-nav" onClick={()=>openBoard()} disabled={readOnly||loading||busy}><Plus size={17}/>Create board</button>
       </nav>
-      <div className="sidebar-bottom"><LockKeyhole size={15}/><span>Private · Only you</span></div>
     </aside>
     <main className="main">
-      <header className="topbar"><span><button type="button" className="icon-button sidebar-toggle" onClick={toggleSidebar} aria-label={sidebarCollapsed?"Show sidebar":"Hide sidebar"} title={sidebarCollapsed?"Show sidebar":"Hide sidebar"} aria-expanded={!sidebarCollapsed} aria-controls="workspace-sidebar">{sidebarCollapsed?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}</button><LayoutGrid size={17}/> My boards <span className="breadcrumb-slash">/</span><strong>{board?.name??"My workspace"}</strong></span>
-        <div className="topbar-actions"><BackupDownload compact disabled={loading||busy}/><span className="save-status" role="status">{loading||busy?<><Loader2 size={15} className="animate-spin"/><span className="save-status-label">{loading?"Loading…":"Saving…"}</span></>:error?<><AlertCircle size={15}/><span className="save-status-label">Check the notice</span></>:<><Check size={15}/><span className="save-status-label">{readOnly?"Solo lectura":"Saved"}</span></>}</span><CardArchive workspace={workspace} busy={busy} loading={loading} mutate={mutate} onRestore={setSelected}/><button type="button" className="icon-button theme-toggle" onClick={toggleTheme} aria-label={darkMode?"Switch to light mode":"Switch to dark mode"} title={darkMode?"Switch to light mode":"Switch to dark mode"}>{darkMode?<Sun size={17}/>:<Moon size={17}/>}</button></div>
+      <header className="topbar"><span><button type="button" className="icon-button sidebar-toggle" onClick={toggleSidebar} aria-label={sidebarCollapsed?"Show sidebar":"Hide sidebar"} title={sidebarCollapsed?"Show sidebar":"Hide sidebar"} aria-expanded={!sidebarCollapsed} aria-controls="workspace-sidebar">{sidebarCollapsed?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}</button><LayoutGrid size={17}/> Mis tableros <span className="breadcrumb-slash">/</span><strong>{remindersSelected?"Recordatorios":board?.name??"Mi espacio"}</strong></span>
+        <div className="topbar-actions"><BackupDownload compact disabled={loading||busy}/><span className="save-status" role="status">{loading||busy?<><Loader2 size={15} className="animate-spin"/><span className="save-status-label">{loading?"Cargando…":"Guardando…"}</span></>:error?<><AlertCircle size={15}/><span className="save-status-label">Check the notice</span></>:<><Check size={15}/><span className="save-status-label">{readOnly?"Solo lectura":"Guardado"}</span></>}</span><CardArchive workspace={workspace} busy={busy} loading={loading} mutate={mutate} onRestore={setSelected}/><button type="button" className="icon-button theme-toggle" onClick={toggleTheme} aria-label={darkMode?"Switch to light mode":"Switch to dark mode"} title={darkMode?"Switch to light mode":"Switch to dark mode"}>{darkMode?<Sun size={17}/>:<Moon size={17}/>}</button>{accountMenu}</div>
       </header>
       {(loading||busy)&&<div className="loading-bar"/>}
-      {!remindersSelected&&<div className="board-heading"><div className="board-summary"><div className="board-title-row"><span className="board-color" style={{background:board?.color??BOARD_COLORS[0]}}/><h1>{board?.name??"My boards"}</h1>{board&&<span className="board-card-count">{total} {total===1?"card":"cards"}</span>}</div>{board?.description&&<p title={board.description}>{board.description}</p>}</div>
-        {board&&<div className="board-actions"><button type="button" className="button board-pause-action" disabled={readOnly||busy||loading||recoveryAvailable} onClick={()=>void setBoardPaused(board)} aria-label={(board.paused?"Reanudar ":"Pausar ")+board.name}>{board.paused?<Play size={16}/>:<Pause size={16}/>} {board.paused?"Reanudar tablero":"Pausar tablero"}</button><button type="button" className="icon-button board-action instructions-toggle" onClick={()=>{instructionsReturnFocus.current=document.activeElement as HTMLElement|null;setInstructionsBoardSnapshot(board);setInstructionsBoardId(board.id);}} disabled={busy||loading} aria-label={"Instrucciones de "+board.name} title="Instrucciones del proyecto"><FileText size={16}/></button><button className="icon-button board-action" onClick={()=>openBoard(board.id)} disabled={busy} aria-label="Edit board" title="Edit board"><Pencil size={16}/></button><button className="button primary" onClick={()=>openCard()} disabled={busy}><Plus size={18}/> New card</button></div>}
+      {!remindersSelected&&<div className="board-heading"><div className="board-summary"><div className="board-title-row"><span className="studio-board-icon" style={{color:board?.color??BOARD_COLORS[0]}}><Columns3 size={23} aria-hidden="true"/></span><h1>{board?.name??"My boards"}</h1></div>{board?.description&&<p title={board.description}>{board.description}</p>}{board&&<div className="studio-board-meta"><span><Layers3 size={14}/>{board.columns.length} {board.columns.length===1?"columna":"columnas"}</span><span>{total} {total===1?"tarjeta":"tarjetas"}</span></div>}</div>
+        {board&&<div className="board-actions"><button type="button" className="button board-pause-action" disabled={readOnly||busy||loading||recoveryAvailable} onClick={()=>void setBoardPaused(board)} aria-label={(board.paused?"Reanudar ":"Pausar ")+board.name}>{board.paused?<Play size={16}/>:<Pause size={16}/>} {board.paused?"Reanudar tablero":"Pausar tablero"}</button><button type="button" className="icon-button board-action instructions-toggle" onClick={()=>{instructionsReturnFocus.current=document.activeElement as HTMLElement|null;setInstructionsBoardSnapshot(board);setInstructionsBoardId(board.id);}} disabled={busy||loading} aria-label={"Instrucciones de "+board.name} title="Instrucciones del proyecto"><FileText size={16}/></button><button className="icon-button board-action" onClick={()=>openBoard(board.id)} disabled={busy} aria-label="Edit board" title="Edit board"><Pencil size={16}/></button><button className="button primary" onClick={()=>openCard()} disabled={busy}><Plus size={18}/> Nueva tarjeta</button></div>}
       </div>}
       {board?.paused&&<div className="board-pause-notice" role="status"><Pause size={18}/><div><strong>Este tablero está pausado</strong><p>Sus tarjetas e historial se conservan y puedes seguir consultándolos y editándolos. Los disparadores del tablero no crean tarjetas mientras esté pausado.</p><small>Las tareas externas ya iniciadas no se cancelan automáticamente.</small></div></div>}
       {recoveryAvailable&&<div className="error-banner" role="status"><span>Resultado pendiente. La recuperación reenvía exactamente la revisión, operación e ID originales, aunque el tablero haya cambiado.</span><button disabled={busy} onClick={()=>void recoverMutation()}>Recuperar resultado</button></div>}
@@ -304,18 +308,17 @@ export default function BoardApp({readOnly=false}:{readOnly?:boolean}={}){
             <div className="cards">{c.cards.map(card=><article key={card.id} data-card-id={card.id} className={"task-card"+(draggingCard===card.id?" card-dragging":"")+(cardTarget?.columnId===c.id&&cardTarget.cardId===card.id?" card-drop-"+cardTarget.side:"")} draggable={!readOnly&&!busy}
               onDragStart={e=>{e.stopPropagation();clearColumnDrag();setCardTarget(null);dragId.current=card.id;setDraggingCard(card.id);e.dataTransfer.setData("text/plain",card.id);e.dataTransfer.effectAllowed="move";}}
               onDragEnd={clearCardDrag}>
-              <div className="card-topline">{card.label&&LABELS[card.label]&&<span className="card-label" style={{background:`var(--label-${card.label}-background, ${LABELS[card.label].background})`,color:`var(--label-${card.label}-color, ${LABELS[card.label].color})`}}>{LABELS[card.label].name}</span>}<button type="button" className="icon-button quick-archive" disabled={readOnly||busy} aria-label={"Archivar "+card.title} title="Archivar tarjeta" draggable={false} onPointerDown={e=>e.stopPropagation()} onDragStart={e=>{e.preventDefault();e.stopPropagation();}} onClick={e=>{e.stopPropagation();void quickArchive(card,c.id);}}><Archive size={16}/></button></div>
+              <div className="card-topline" data-labeled={!!(card.label&&LABELS[card.label])}>{card.label&&LABELS[card.label]&&<span className="card-label" style={{background:`var(--label-${card.label}-background, ${LABELS[card.label].background})`,color:`var(--label-${card.label}-color, ${LABELS[card.label].color})`}}>{LABELS[card.label].name}</span>}<button type="button" className="icon-button quick-archive" disabled={readOnly||busy} aria-label={"Archivar "+card.title} title="Archivar tarjeta" draggable={false} onPointerDown={e=>e.stopPropagation()} onDragStart={e=>{e.preventDefault();e.stopPropagation();}} onClick={e=>{e.stopPropagation();void quickArchive(card,c.id);}}><Archive size={16}/></button></div>
               <button type="button" className="card-open" aria-label={"Open card "+card.title} disabled={busy} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" onClick={()=>openCard(c.id,card)} onKeyDown={e=>{if(e.altKey&&(e.key==="ArrowUp"||e.key==="ArrowDown")){e.preventDefault();void moveCardByKey(c.id,card.id,e.key==="ArrowUp"?-1:1);}}}>
-              {(card.comments?.length??0)>0&&<span className="card-comment-count">{card.comments!.length} {card.comments!.length===1?"comentario":"comentarios"}</span>}
               <span className="card-title">{card.title}</span>{card.description&&<span className="card-preview">{descriptionPlainText(card.description)}</span>}
-              <CardCreatedAt createdAt={card.createdAt} compact/>
+              <div className="studio-card-meta"><CardCreatedAt createdAt={card.createdAt} compact/>{(card.comments?.length??0)>0&&<span className="card-comment-count">{card.comments!.length} {card.comments!.length===1?"comentario":"comentarios"}</span>}</div>
               {card.automation&&<div className="card-footer"><span className="recurring-card" aria-label={"Recurring card for "+formatTriggerDate(card.automation.scheduledAt)} title={"Created by a trigger for "+formatTriggerDate(card.automation.scheduledAt)+" at 8:00 AM"}><Repeat2 size={14}/><span>{formatTriggerShortDate(card.automation.scheduledAt)}</span></span></div>}
               </button></article>)}</div>
-            {!c.cards.length&&<div className="empty-column"><span className="empty-icon"><Sparkles size={20}/></span><p>{c.name==="To do"?"Great ideas start here":"Room to make progress"}</p><small>{c.name==="To do"?"Add your first card.":"Move a card to this column."}</small></div>}
-            <button className="add-card" data-add-column={c.id} onClick={()=>openCard(c.id)} disabled={busy}><Plus size={17}/> Add card</button>
+            {!c.cards.length&&<div className="empty-column"><p>Sin tarjetas</p></div>}
+            <button className="add-card" data-add-column={c.id} onClick={()=>openCard(c.id)} disabled={busy}><Plus size={17}/> Añadir tarjeta</button>
           </section>)}
-          <button className="add-column" onClick={()=>openColumn()} disabled={busy}><Plus size={18}/> Add column</button>
-        </div><div className="board-tip">Drag cards up or down to set priorities. Drag column headers to reorder them.</div>
+          <button className="add-column" onClick={()=>openColumn()} disabled={busy}><Plus size={18}/> Añadir columna</button>
+        </div>
       </>:!loading&&!error?<div className="no-boards"><Columns3 size={36} style={{margin:"auto",color:"#8daa60"}}/><h2>A fresh space for your ideas</h2><p>Create your first board and start with a card.</p><button className="button primary" onClick={()=>openBoard()}><Plus size={18}/>Create board</button></div>:null}
     </main>
     <Dialog open={!!editor} onOpenChange={open=>{if(!open&&!busy&&!lock.current)setEditor(null);}}>
