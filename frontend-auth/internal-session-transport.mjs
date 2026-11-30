@@ -4,10 +4,11 @@ export const LOCAL_API_BASE = API_ORIGIN + '/api';
 const TOKEN=/^[A-Za-z0-9_-]{43}$/;
 // No cookies or token persistence; the user logs in again after a reload.
 export class InternalSessionTransport {
-  #fetch; #token=null; #csrf=null; #epoch=0; #busy=false;
+  #fetch; #token=null; #csrf=null; #epoch=0; #busy=false; #actor=null;
   constructor(fetchImpl=fetch){this.#fetch=fetchImpl.bind(globalThis);}
   get authorized(){return this.#token!==null;}
-  invalidate(){this.#epoch++;this.#token=null;this.#csrf=null;}
+  get actorKind(){return this.#actor;}
+  invalidate(){this.#actor=null;this.#epoch++;this.#token=null;this.#csrf=null;}
   async initialize(){this.invalidate();return null;}
   #wire(path,method,body,signal,authenticated=false){
     const headers={Accept:'application/json'};
@@ -26,17 +27,33 @@ export class InternalSessionTransport {
       if(epoch===this.#epoch && data?.authenticated===true && data.actorKind==='dot' && data.access==='read-only'
         && !('sessionToken' in data) && !('csrfToken' in data) && Array.isArray(data.workspace?.boards) && Number.isSafeInteger(data.workspace.revision))
         return Object.freeze({actorKind:'dot',workspace:data.workspace});
-      if(epoch!==this.#epoch||data?.authenticated!==true||data.actorKind!=='user'||typeof data.sessionToken!=='string'||typeof data.csrfToken!=='string'||!TOKEN.test(data.sessionToken)||!TOKEN.test(data.csrfToken))throw Error('Sesión inválida');
-      this.#token=data.sessionToken;this.#csrf=data.csrfToken;return Object.freeze({actorKind:'user'});
+      const owner = data?.actorKind === 'user' && TOKEN.test(data.sessionToken ?? '');
+      const editor = data?.actorKind === 'dot' && data.access === 'workspace'
+        && typeof data.sessionToken === 'string' && /^dot\.[A-Za-z0-9_-]{43}$/.test(data.sessionToken);
+      if (epoch !== this.#epoch || data?.authenticated !== true || !(owner || editor)
+        || typeof data.sessionToken !== 'string' || typeof data.csrfToken !== 'string' || !TOKEN.test(data.csrfToken)) throw Error('Sesión inválida');
+      this.#actor = data.actorKind;
+      this.#token = data.sessionToken;
+      this.#csrf = data.csrfToken;
+      return Object.freeze({actorKind:this.#actor});
     }catch{this.invalidate();throw Error('No se pudo iniciar sesión. Revisa tus datos o inténtalo más tarde.');}finally{this.#busy=false;}
   }
-  async createDotReader(password, {signal}={}) {
-    if (this.#busy || !this.authorized) throw Error('La sesión debe renovarse.');
+  async #account(method, body, signal) {
+    if (this.#busy || this.#actor !== 'user') throw Error('Se requiere la sesión del propietario.');
     const epoch = this.#epoch;
-    const response = await this.#wire('/auth/session','POST',{action:'create-dot-reader',password},signal,true);
+    const response = await this.#wire('/auth/session', method, body, signal, true);
     if (epoch !== this.#epoch || response.redirected) throw Error('La sesión cambió.');
     if (response.status === 401) this.invalidate();
     return response;
+  }
+  getDotAccount({signal}={}) {
+    return this.#account('GET', undefined, signal);
+  }
+  createDotReader(password, {signal}={}) {
+    return this.#account('POST', {action:'create-dot-reader',password}, signal);
+  }
+  grantDotWorkspace(password, version, {signal}={}) {
+    return this.#account('POST', {action:'grant-dot-workspace',version,password}, signal);
   }
   async logout({signal}={}){
     if(!this.authorized)return;if(this.#busy)throw Error('Operación de sesión en curso.');

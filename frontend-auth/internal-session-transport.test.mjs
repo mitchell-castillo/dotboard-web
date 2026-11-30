@@ -63,3 +63,22 @@ test('creating a dot reader requires the authenticated owner session and CSRF he
  assert.ok(observed.url.endsWith('/api/auth/session'));assert.equal(observed.init.headers['X-DotBoard-Session'],token);
  assert.equal(observed.init.headers['X-CSRF-Token'],csrf);assert.deepEqual(JSON.parse(observed.init.body),{action:'create-dot-reader',password:'generated-fixture'});
 });
+
+test('dot workspace sessions edit with their own credential and cannot rotate credentials', async () => {
+  let observed;
+  const t = new InternalSessionTransport(async (url,init) => {
+    observed = {url,init};
+    return url.endsWith('/auth/login')
+      ? response({authenticated:true,actorKind:'dot',access:'workspace',sessionToken:'dot.'+token,csrfToken:csrf})
+      : response({});
+  });
+  await t.login('dot', 'synthetic-password');
+  assert.equal(t.actorKind, 'dot');
+  await t.request('/workspace',{method:'POST',body:{operation:{action:'update-board'}}});
+  assert.equal(observed.init.headers['X-DotBoard-Session'], 'dot.'+token);
+  assert.equal(observed.init.headers['X-CSRF-Token'], csrf);
+  await assert.rejects(t.getDotAccount());
+  await assert.rejects(t.grantDotWorkspace('replacement',1));
+  await t.logout();
+  assert.equal(t.actorKind, null);
+});
