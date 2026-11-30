@@ -1,11 +1,12 @@
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { InternalSessionTransport, LOCAL_API_BASE } from './internal-session-transport.mjs';
 import { bindTransport } from './lib/api-client';
 import './app/globals.css';
+import { LoginScreen, type LoginStatus } from './login-screen';
 
 const BoardApp = lazy(() => import('./app/board-app'));
-type Status = 'loading' | 'unconfigured' | 'signed-out' | 'signing-in' | 'ready' | 'signing-out';
+type Status = LoginStatus | 'ready';
 
 function App() {
   const [status, setStatus] = useState<Status>('loading');
@@ -51,17 +52,13 @@ function App() {
     };
   }, [client]);
 
-  async function login(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function login(username: string, password: string) {
     if (status !== 'signed-out') return;
-    const form = event.currentTarget;
-    const fields = new FormData(form);
-    form.reset();
     const attempt = ++generation.current;
     setStatus('signing-in');
     setError('');
     try {
-      await client.login(String(fields.get('username')), String(fields.get('password')));
+      await client.login(username, password);
       if (attempt !== generation.current) return;
       bindTransport(client);
       setStatus('ready');
@@ -90,18 +87,7 @@ function App() {
     <Suspense fallback={<p>Cargando tablero privado…</p>}><BoardApp /></Suspense>
   </>;
 
-  return <main className="auth-gate">
-    <h1>DotBoard</h1>
-    {status === 'signed-out' ? <form method="post" onSubmit={login}>
-      <label>Usuario <input name="username" autoComplete="username" required maxLength={64} /></label>
-      <label>Contraseña <input name="password" type="password" autoComplete="current-password" required maxLength={256} /></label>
-      <button type="submit">Entrar</button>
-    </form> : <p role="status">{{
-      loading: 'Comprobando acceso…', unconfigured: 'Acceso sin configurar.',
-      'signing-in': 'Iniciando sesión…', 'signing-out': 'Cerrando sesión…'
-    }[status]}</p>}
-    {error && <p role="alert">{error}</p>}
-  </main>;
+  return <LoginScreen status={status} error={error} onLogin={login} />;
 }
 
 createRoot(document.getElementById('root')!).render(<App />);
