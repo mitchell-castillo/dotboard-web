@@ -105,7 +105,9 @@ function App() {
   </Suspense>;
   if (status === 'reader') return null;
   if (status === 'ready') return <Suspense fallback={<p>Cargando tablero privado…</p>}>
-    <BoardApp accountMenu={<AccountDialog client={client} onLogout={logout} />} />
+    <BoardApp accountMenu={client.actorKind === 'dot'
+      ? <button className="button secondary" onClick={() => void logout()}>Cerrar sesión de dot</button>
+      : <AccountDialog client={client} onLogout={logout} />} />
   </Suspense>;
 
   return <LoginScreen status={status} error={error} onLogin={login} />;
