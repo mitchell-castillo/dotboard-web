@@ -29,7 +29,7 @@ export function AccountDialog({ client, onLogout }: Props) {
       if (!response.ok) throw Error();
       setState('created');
       try {
-        const verified = await fetch(LOCAL_API_BASE + '/dot/boards', {method:'POST', credentials:'omit', redirect:'error',
+        const verified = await fetch(LOCAL_API_BASE + '/auth/login', {method:'POST', credentials:'omit', redirect:'error',
           cache:'no-store', referrerPolicy:'no-referrer', signal:AbortSignal.timeout(45000), headers:{'Content-Type':'application/json'},
           body:JSON.stringify({username:'dot',password:secret})});
         if (!verified.ok) throw Error();

@@ -18,15 +18,13 @@ const assert=require('node:assert/strict');
         const body=req.method()==='POST' && req.postData() ? req.postDataJSON() : {};
         const read={authenticated:true,actorKind:'dot',access:'read-only',workspace};
         if(url.endsWith('/auth/login')){
-          if(body.username==='dot'&&body.password===saved)data=read;
+          if(body.username==='dot'&&saved&&body.password===saved){data=read; verified=true;}
           else if(body.username==='owner')data={authenticated:true,actorKind:'user',sessionToken:'A'.repeat(43),csrfToken:'B'.repeat(43)};
           else status=401;
-        }else if(url.endsWith('/auth/dot-reader')){
+        }else if(url.endsWith('/auth/session')){
           assert.equal(req.headers()['x-csrf-token'],'B'.repeat(43));
-          assert.match(body.password,/^[0-9a-f]{48}$/);
+          assert.equal(body.action,'create-dot-reader'); assert.match(body.password,/^[0-9a-f]{48}$/);
           saved=body.password;status=201;
-        }else if(url.endsWith('/dot/boards')){
-          assert.equal(body.password,saved);assert.equal(body.username,'dot');verified=true;data=read;
         }else if(url.endsWith('/local/workspace'))data={workspace};
         else if(!url.endsWith('/auth/logout'))status=404;
         return route.fulfill({status,json:data,headers:cors});

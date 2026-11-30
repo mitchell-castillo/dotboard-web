@@ -23,7 +23,7 @@ const assert = require('node:assert/strict');
       if(await page.getByRole('dialog').isVisible())await page.keyboard.press('Escape');
       if(width===390){
         await page.getByRole('button',{name:'Show sidebar'}).click();
-        await page.getByRole('button',{name:/Proyecto de prueba/}).click();
+        await page.getByRole('navigation',{name:'Boards'}).getByRole('button',{name:/Proyecto de prueba/}).click();
         assert.ok(await page.getByRole('button',{name:'Show sidebar'}).isVisible());
       }
       const theme=page.getByRole('button',{name:/Switch to (dark|light) mode/});

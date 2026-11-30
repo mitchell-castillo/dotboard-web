@@ -33,7 +33,7 @@ export class InternalSessionTransport {
   async createDotReader(password, {signal}={}) {
     if (this.#busy || !this.authorized) throw Error('La sesión debe renovarse.');
     const epoch = this.#epoch;
-    const response = await this.#wire('/auth/dot-reader','POST',{password},signal,true);
+    const response = await this.#wire('/auth/session','POST',{action:'create-dot-reader',password},signal,true);
     if (epoch !== this.#epoch || response.redirected) throw Error('La sesión cambió.');
     if (response.status === 401) this.invalidate();
     return response;

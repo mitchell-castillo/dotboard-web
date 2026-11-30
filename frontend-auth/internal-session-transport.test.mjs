@@ -60,6 +60,6 @@ test('creating a dot reader requires the authenticated owner session and CSRF he
  });
  await t.login('fixture','synthetic-password');
  assert.equal((await t.createDotReader('generated-fixture')).status,201);
- assert.ok(observed.url.endsWith('/api/auth/dot-reader'));assert.equal(observed.init.headers['X-DotBoard-Session'],token);
- assert.equal(observed.init.headers['X-CSRF-Token'],csrf);assert.deepEqual(JSON.parse(observed.init.body),{password:'generated-fixture'});
+ assert.ok(observed.url.endsWith('/api/auth/session'));assert.equal(observed.init.headers['X-DotBoard-Session'],token);
+ assert.equal(observed.init.headers['X-CSRF-Token'],csrf);assert.deepEqual(JSON.parse(observed.init.body),{action:'create-dot-reader',password:'generated-fixture'});
 });
