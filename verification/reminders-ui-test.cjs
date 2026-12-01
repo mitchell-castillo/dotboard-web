@@ -15,7 +15,7 @@ const fs=require('node:fs');
  await page.getByRole('heading',{name:'Recordatorios 3'}).waitFor();
  assert.equal(await page.getByText('Avisos apagados; RemindMe sigue enviando',{exact:true}).count(),1);
  assert.equal(await page.locator('.reminder-list li').count(),1);
- await page.getByRole('button',{name:/^Vencidos/}).click();assert.equal(await page.getByText('Pendiente vencido sintético',{exact:true}).count(),1);await page.getByText(/1 random day a week/).waitFor();await page.locator('.reminder-list li button').click();await page.getByRole('dialog').getByText(/aún no selecciona días nuevos/).waitFor();await page.getByRole('button',{name:'Close',exact:true}).click();await page.getByRole('dialog').waitFor({state:'hidden'});
+ await page.getByRole('button',{name:/^Vencidos/}).click();assert.equal(await page.getByText('Pendiente vencido sintético',{exact:true}).count(),1);await page.getByText(/1 random day a week/).waitFor();await page.getByRole('button',{name:/^Pendiente vencido sintético/}).click();await page.getByRole('dialog').getByText(/aún no selecciona días nuevos/).waitFor();await page.getByRole('button',{name:'Close',exact:true}).click();await page.getByRole('dialog').waitFor({state:'hidden'});
  await page.getByRole('button',{name:/^Por confirmar/}).click();assert.equal(await page.getByText('Fecha por confirmar sintética',{exact:true}).count(),1);
  await page.getByRole('button',{name:/^Todos/}).click();await page.getByLabel('Buscar recordatorios').fill('Renovar');assert.equal(await page.locator('.reminder-list li').count(),1);await page.getByLabel('Buscar recordatorios').fill('');
  await page.getByRole('button',{name:'Calendario',exact:true}).click();assert.equal(await page.locator('.calendar-day').count(),42);
