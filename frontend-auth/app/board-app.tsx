@@ -13,6 +13,7 @@ import type { Action } from "@/lib/workspace-store";
 import ColumnTriggers from "./column-triggers";
 import CardArchive from "./card-archive";
 import BoardTrash from "./board-trash";
+import BoardCanvas from "./board-canvas";
 import Reminders from "./reminders";
 import BackupDownload from "./backup-download";
 import CurrentImport from "./current-import";
@@ -288,14 +289,14 @@ export default function BoardApp({readOnly=false,accountMenu}:{readOnly?:boolean
         <div className="topbar-actions"><BackupDownload compact disabled={loading||busy}/><span className="save-status" role="status">{loading||busy?<><Loader2 size={15} className="animate-spin"/><span className="save-status-label">{loading?"Cargando…":"Guardando…"}</span></>:error?<><AlertCircle size={15}/><span className="save-status-label">Check the notice</span></>:<><Check size={15}/><span className="save-status-label">{readOnly?"Solo lectura":"Guardado"}</span></>}</span><CardArchive workspace={workspace} busy={busy} loading={loading} mutate={mutate} onRestore={setSelected}/><button type="button" className="icon-button theme-toggle" onClick={toggleTheme} aria-label={darkMode?"Switch to light mode":"Switch to dark mode"} title={darkMode?"Switch to light mode":"Switch to dark mode"}>{darkMode?<Sun size={17}/>:<Moon size={17}/>}</button>{accountMenu}</div>
       </header>
       {(loading||busy)&&<div className="loading-bar"/>}
-      {!remindersSelected&&<div className="board-heading"><div className="board-summary"><div className="board-title-row"><span className="studio-board-icon" style={{color:board?.color??BOARD_COLORS[0]}}><Columns3 size={23} aria-hidden="true"/></span><h1>{board?.name??"My boards"}</h1></div>{board?.description&&<p title={board.description}>{board.description}</p>}{board&&<div className="studio-board-meta"><span><Layers3 size={14}/>{board.columns.length} {board.columns.length===1?"columna":"columnas"}</span><span>{total} {total===1?"tarjeta":"tarjetas"}</span></div>}</div>
+      {!remindersSelected&&<div className="board-heading"><div className="board-summary"><div className="board-title-row"><span className="studio-board-icon" style={{color:board?.color??BOARD_COLORS[0]}}><Columns3 size={23} aria-hidden="true"/></span><h1>{board?.name??"My boards"}</h1></div>{board?.description&&<p title={board.description}>{board.description}</p>}{board&&<div className="studio-board-meta"><span title="Mantén presionada la rueda del ratón y arrastra para recorrer el tablero"><Layers3 size={14}/>{board.columns.length} {board.columns.length===1?"columna":"columnas"}</span><span>{total} {total===1?"tarjeta":"tarjetas"}</span></div>}</div>
         {board&&<div className="board-actions"><button type="button" className="button board-pause-action" disabled={readOnly||busy||loading||recoveryAvailable} onClick={()=>void setBoardPaused(board)} aria-label={(board.paused?"Reanudar ":"Pausar ")+board.name}>{board.paused?<Play size={16}/>:<Pause size={16}/>} {board.paused?"Reanudar tablero":"Pausar tablero"}</button><button type="button" className="icon-button board-action instructions-toggle" onClick={()=>{instructionsReturnFocus.current=document.activeElement as HTMLElement|null;setInstructionsBoardSnapshot(board);setInstructionsBoardId(board.id);}} disabled={busy||loading} aria-label={"Instrucciones de "+board.name} title="Instrucciones del proyecto"><FileText size={16}/></button><button className="icon-button board-action" onClick={()=>openBoard(board.id)} disabled={busy} aria-label="Edit board" title="Edit board"><Pencil size={16}/></button><button className="button primary" onClick={()=>openCard()} disabled={busy}><Plus size={18}/> Nueva tarjeta</button></div>}
       </div>}
       {board?.paused&&<div className="board-pause-notice" role="status"><Pause size={18}/><div><strong>Este tablero está pausado</strong><p>Sus tarjetas e historial se conservan y puedes seguir consultándolos y editándolos. Los disparadores del tablero no crean tarjetas mientras esté pausado.</p><small>Las tareas externas ya iniciadas no se cancelan automáticamente.</small></div></div>}
       {recoveryAvailable&&<div className="error-banner" role="status"><span>Resultado pendiente. La recuperación reenvía exactamente la revisión, operación e ID originales, aunque el tablero haya cambiado.</span><button disabled={busy} onClick={()=>void recoverMutation()}>Recuperar resultado</button></div>}
       {error&&<div className="error-banner" role="alert"><AlertCircle size={18}/><span>{error}</span><button onClick={()=>void load()} disabled={busy}>Reload</button></div>}
       {remindersSelected?<Reminders module={workspace.reminders} busy={busy||loading} pending={recoveryAvailable} readOnly={readOnly} mutate={mutate}/>:board?<>
-        <div className="kanban">
+        <BoardCanvas key={board.id}>
           {board.columns.map(c=><section key={c.id} className={"column"+(dropTarget===c.id?" drag-target":"")+(draggingColumn===c.id?" column-dragging":"")+(columnTarget?.id===c.id?" column-drop-"+columnTarget.side:"")} aria-label={c.name}
             onDragEnter={e=>previewDrop(e,c.id)} onDragOver={e=>previewDrop(e,c.id)}
             onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node)){setDropTarget("");setCardTarget(t=>t?.columnId===c.id?null:t);setColumnTarget(t=>t?.id===c.id?null:t);}}} onDrop={e=>void dropOnColumn(e,c.id)}>
@@ -318,7 +319,7 @@ export default function BoardApp({readOnly=false,accountMenu}:{readOnly?:boolean
             <button className="add-card" data-add-column={c.id} onClick={()=>openCard(c.id)} disabled={busy}><Plus size={17}/> Añadir tarjeta</button>
           </section>)}
           <button className="add-column" onClick={()=>openColumn()} disabled={busy}><Plus size={18}/> Añadir columna</button>
-        </div>
+        </BoardCanvas>
       </>:!loading&&!error?<div className="no-boards"><Columns3 size={36} style={{margin:"auto",color:"#8daa60"}}/><h2>A fresh space for your ideas</h2><p>Create your first board and start with a card.</p><button className="button primary" onClick={()=>openBoard()}><Plus size={18}/>Create board</button></div>:null}
     </main>
     <Dialog open={!!editor} onOpenChange={open=>{if(!open&&!busy&&!lock.current)setEditor(null);}}>

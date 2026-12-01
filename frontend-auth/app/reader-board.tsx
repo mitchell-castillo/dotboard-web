@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Columns3, Eye, LogOut } from 'lucide-react';
 import type { Workspace } from '../lib/board-types';
 import { descriptionPlainText } from '../lib/description-format';
+import BoardCanvas from './board-canvas';
 import './workspace.css';
 
 export default function ReaderBoard({ workspace, onClose }: { workspace: Workspace; onClose: () => void }) {
@@ -16,7 +17,7 @@ export default function ReaderBoard({ workspace, onClose }: { workspace: Workspa
       </select></label>
       {board ? <><div className="board-heading"><div className="board-summary"><h1>{board.name}</h1>
         {board.description&&<p>{board.description}</p>}</div></div>
-        <div className="kanban">{board.columns.map(column=><section key={column.id} className="column" aria-label={column.name}>
+        <BoardCanvas key={board.id}>{board.columns.map(column=><section key={column.id} className="column" aria-label={column.name}>
           <div className="column-heading"><h2>{column.name}</h2><span className="column-count">{column.cards.length}</span></div>
           <div className="cards">{column.cards.map(card=><details className="task-card" key={card.id}>
             <summary>{card.title}</summary>
@@ -24,7 +25,7 @@ export default function ReaderBoard({ workspace, onClose }: { workspace: Workspa
             {card.comments?.map(comment=><p key={comment.id} className="reader-detail">{comment.body}</p>)}
             {!card.description&&!card.comments?.length&&<p className="reader-detail">Sin detalles adicionales.</p>}
           </details>)}</div>{!column.cards.length&&<div className="empty-column"><p>Sin tarjetas</p></div>}
-        </section>)}</div></> : <p>Todavía no hay tableros.</p>}
+        </section>)}</BoardCanvas></> : <p>Todavía no hay tableros.</p>}
     </div>
   </main>;
 }

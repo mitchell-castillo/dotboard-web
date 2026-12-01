@@ -96,6 +96,12 @@
 .studio-workspace .board-actions .primary { background: #c8e98c; color: #213b28; border-color: #c8e98c; }
 .studio-workspace .board-actions button:hover:enabled { filter: brightness(1.09); }
 .studio-workspace .kanban { gap: 16px; padding-inline: var(--ws-pad); padding-bottom: 22px; scrollbar-color: #889c86 var(--ws-lane); }
+.studio-workspace .kanban:focus-visible { outline: 2px solid var(--ws-accent); outline-offset: -2px; }
+.studio-workspace .kanban[data-panning] { scroll-snap-type: none; }
+.studio-workspace .kanban[data-panning], .studio-workspace .kanban[data-panning] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
 .studio-workspace .column { flex: 1 0 286px; min-width: 286px; max-width: 380px; padding: 10px; border: 1px solid var(--ws-line); border-radius: 15px; color: var(--ws-ink); background: var(--ws-lane); }
 .studio-workspace .column-heading { min-height: 42px; gap: 6px; padding: 2px 3px 10px; }
 .studio-workspace .column-heading h2 { font-weight: 680; }
